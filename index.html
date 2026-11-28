@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Garden for Goldie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one full-screen paper cut-out scene. peach sky, pale sun top-right, cobalt ground along the bottom.
+     title top-left; flowers grow from the ground up to wherever she touches; a count and one button sit on the ground. */
+  --sky:#FFD0AE;
+  --sun:#FFF1B8;
+  --ground:#2447D6;
+  --ink:#1B1B3A;
+  --paper:#FFF8EE;
+  --pink:#FF4F9A;
+  --display:"Caprasimo","Cooper Black","Georgia",serif;
+  --body:"Instrument Sans","Avenir Next","Helvetica Neue",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--sky);color:var(--ink);font-family:var(--body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.scene{position:relative;height:100%;width:100%;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+header{position:absolute;left:0;top:0;padding:20px 20px 0;max-width:min(78%,420px);display:flex;flex-direction:column;gap:6px;pointer-events:none}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,9vw,46px);line-height:.98;text-wrap:balance}
+.sub{font-size:16.5px;line-height:1.3;max-width:26ch}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:0 18px 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:none;transition:opacity .4s}
+.count{color:var(--paper);font-size:15px;font-weight:600;line-height:1.25}
+.count button{pointer-events:auto;background:none;border:0;font:inherit;font-weight:400;color:var(--paper);text-decoration:underline;cursor:pointer;display:block;margin-top:2px;padding:2px 0}
+.cut{pointer-events:auto;font-family:var(--display);font-size:17px;color:var(--ink);background:var(--sun);border:0;padding:12px 18px 13px;cursor:pointer;
+  border-radius:58% 42% 55% 45% / 52% 60% 40% 48%;box-shadow:3px 4px 0 rgba(27,27,58,.28);transition:transform .15s}
+.cut.pink{background:var(--pink);color:var(--paper)}
+.cut:active{transform:translate(2px,3px);box-shadow:0 0 0 transparent}
+.cut:focus-visible,.count button:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
+.tag{position:absolute;z-index:3;font-family:var(--display);font-size:16px;line-height:1.05;background:var(--paper);color:var(--ink);padding:5px 10px 6px;pointer-events:none;width:max-content;max-width:min(84vw,330px);text-wrap:balance;
+  box-shadow:2px 3px 0 rgba(27,27,58,.22);transform:translate(-50%,-100%) rotate(var(--r,-3deg));animation:float 3s ease-out forwards}
+@keyframes float{0%{opacity:0;margin-top:14px}12%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-46px}}
+.card{position:absolute;left:18px;right:18px;bottom:18px;max-width:420px;margin:0 auto;background:var(--paper);padding:16px 18px 18px;display:flex;flex-direction:column;gap:9px;
+  box-shadow:5px 6px 0 rgba(27,27,58,.25);transform:rotate(-1.2deg);animation:up .6s cubic-bezier(.3,1.4,.5,1);-webkit-user-select:text;user-select:text}
+@keyframes up{from{transform:translateY(120%) rotate(4deg)}}
+.card h2{font-family:var(--display);font-weight:400;font-size:25px;line-height:1}
+.card p{font-size:16.5px;line-height:1.35}
+.card .sig{font-family:var(--display);font-size:19px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.tag{animation-duration:2.2s}.card{animation:none}}
+</style>
+</head>
+<body>
+<main class="scene" id="scene">
+  <canvas id="c" aria-label="A garden. Touch anywhere to grow a flower."></canvas>
+  <header>
+    <h1 id="title">A garden for you</h1>
+    <p class="sub" id="sub">Touch anywhere and something will grow. Drag to plant a whole row.</p>
+  </header>
+  <div class="bar" id="bar">
+    <p class="count"><span id="count" aria-live="polite">nothing planted yet</span><button id="clear" type="button" hidden>start over</button></p>
+    <button class="cut" id="tie" type="button" hidden>tie a bouquet</button>
+  </div>
+  <section class="card" id="card" hidden>
+    <h2 id="ch"></h2>
+    <p id="cp"></p>
+    <p class="sig" id="cs"></p>
+    <div class="acts"><button class="cut pink" id="thanks" type="button">tell him you got them</button><button class="cut" id="back" type="button">keep growing</button></div>
+  </section>
+</main>
+
+<script>
+/* ---------- make it yours ---------- */
+const CONFIG = {
+  herName: "Goldie",
+  myName: "Nick",
+  // each new flower is "for" the next thing on this list
+  reasons: [
+    "your laugh","your sleepy voice","the way you look at me","your light bulbs","your side eyes","your goodmorning and goodnight text",
+    "your eyes","the way you try","your heart","your jokes, even the bad ones","making bad days okay","making good days better",
+    "every tomorrow with you","our future together","my love in you","being you","no reason, just because","our late night adventures",
+    "me being your camera man","the way you grab my hand and put it on your leg","how we always come back to one another","our love for each other","your smile","your beauty"
+  ],
+  reply: "i got your flowers 💐 i love them (and you)"
+};
+const $=id=>document.getElementById(id);
+const HER=CONFIG.herName||'you', ME=CONFIG.myName||'me';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('title').textContent='A garden for '+HER;
+const NEED=8, MAX=60;
+
+const cv=$('c'), ctx=cv.getContext('2d'); let W=0,H=0,dpr=1,GY=0;
+let flowers=[], mode=0, target=0, lastPlant=null, pointer=null;
+const INK='#1B1B3A', GREEN='#1F6B4A', LEAF='#2E8B57';
+const TYPES=[
+  {k:'daisy',cols:['#FFFFFF']},{k:'tulip',cols:['#FF4F9A','#FFD23F','#B3122F']},{k:'poppy',cols:['#B3122F','#FF4F9A']},
+  {k:'blob',cols:['#2447D6','#FFFFFF']},{k:'lilac',cols:['#C9A7FF']},{k:'sunny',cols:['#FFD23F']}
+];
+
+/* ---------- sound ---------- */
+let ac=null;
+function audio(){ try{ if(!ac){ const AC=window.AudioContext||window.webkitAudioContext; if(AC) ac=new AC(); } if(ac&&ac.state==='suspended') ac.resume(); }catch(e){} }
+function pluck(f,vol,when){ if(!ac) return; try{ const o=ac.createOscillator(), o2=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+(when||0);
+  o.type='sine'; o.frequency.value=f; o2.type='triangle'; o2.frequency.value=f*2; const g2=ac.createGain(); g2.gain.value=.3; o2.connect(g2); g2.connect(g); o.connect(g); g.connect(ac.destination);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol||.13,t+.008); g.gain.exponentialRampToValueAtTime(.0008,t+.9); o.start(t); o2.start(t); o.stop(t+.95); o2.stop(t+.95); }catch(e){} }
+const SCALE=[196,220,262,294,330,392,440,523,587,659];
+
+/* ---------- layout ---------- */
+function size(){
+  const r=$('scene').getBoundingClientRect(), oldW=W, oldG=GY; W=r.width; H=r.height; dpr=Math.min(2,devicePixelRatio||1); cv.width=W*dpr; cv.height=H*dpr; GY=H-Math.max(92,H*.15);
+  if(oldW&&flowers.length) flowers.forEach(f=>{ f.gx*=W/oldW; f.tx0*=W/oldW; f.gy+=GY-oldG; f.ty0=Math.min(f.ty0+GY-oldG,GY-40); });
+  arrange();
+}
+/* where each flower sits once it is tied into the bouquet */
+function arrange(){
+  const n=flowers.length; if(!n) return; const K={x:W/2,y:H*.36}, R0=Math.min(W*.36,H*.22);
+  flowers.slice().sort((a,b)=>a.tx0-b.tx0).forEach((f,k)=>{
+    const u=n===1?.5:k/(n-1), ang=(u-.5)*2*1.08, rad=R0*(.5+.5*((k*7)%5)/4);
+    f.qx=K.x+Math.sin(ang)*rad; f.qy=K.y-Math.cos(ang)*rad*1.05-10; f.qbx=K.x-Math.sin(ang)*20; f.qby=K.y+H*.14; });
+}
+
+/* ---------- planting ---------- */
+function plant(x,y){
+  if(flowers.length>=MAX||mode>0.01) return;
+  y=Math.max(96,Math.min(GY-46,y)); x=Math.max(22,Math.min(W-22,x));
+  const T=TYPES[(Math.random()*TYPES.length)|0], n=flowers.length;
+  const f={gx:x+(Math.random()-.5)*14,gy:GY+6+Math.random()*16,tx0:x,ty0:y,cxo:(Math.random()-.5)*44,type:T.k,col:T.cols[(Math.random()*T.cols.length)|0],
+    s:.85+Math.random()*.4,rot:Math.random()*6.28,born:performance.now(),ph:Math.random()*6.28,bend:0,bv:0,
+    leaves:[{t:.3+Math.random()*.12,side:Math.random()<.5?-1:1},{t:.52+Math.random()*.14,side:Math.random()<.5?-1:1}]};
+  flowers.push(f); arrange();
+  pluck(SCALE[Math.max(0,Math.min(SCALE.length-1,Math.round((1-(y-96)/(GY-142))*(SCALE.length-1))))]);
+  f.why=CONFIG.reasons[n]||'another reason i ran out of room for'; label(f.why,x,y);
+  status();
+}
+function label(why,x,y){
+  const tag=document.createElement('span'); tag.className='tag'; tag.textContent='for '+why; tag.style.setProperty('--r',(Math.random()*8-4).toFixed(1)+'deg');
+  $('scene').appendChild(tag); const tw=tag.offsetWidth/2+8; tag.style.left=Math.max(tw,Math.min(W-tw,x))+'px'; tag.style.top=(y-26)+'px';
+  setTimeout(()=>tag.remove(),3100);
+}
+function status(){
+  const n=flowers.length;
+  $('count').textContent=!n?'nothing planted yet':n+(n===1?' flower':' flowers')+(n<NEED?' · '+(NEED-n)+' more for a bouquet':n>=MAX?' · the garden is full':'');
+  $('clear').hidden=!n; $('tie').hidden=n<NEED; if(n) $('sub').textContent='Every flower is for something. Tap one to see what.';
+}
+const pos=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
+cv.addEventListener('pointerdown',e=>{ audio(); if(mode>.01) return; const p=pos(e); pointer={x:p.x,y:p.y,vx:0}; try{ cv.setPointerCapture(e.pointerId); }catch(_){ }
+  const hit=flowers.find(f=>Math.hypot(f.tx0-p.x,f.ty0-p.y)<20);   // tapping a flower that is already there shows what it is for
+  if(hit){ label(hit.why,hit.tx0,hit.ty0); pluck(392,.08); lastPlant=p; return; }
+  plant(p.x,p.y); lastPlant=p; });
+cv.addEventListener('pointermove',e=>{ const p=pos(e); if(pointer){ pointer.vx=p.x-pointer.x; pointer.x=p.x; pointer.y=p.y;
+    for(const f of flowers){ const d=Math.hypot(f.tx0-p.x,f.ty0-p.y); if(d<60) f.bv+=pointer.vx*.05*(1-d/60); }   // brush past a flower and it bends
+    if(lastPlant&&Math.abs(p.x-lastPlant.x)>34){ plant(p.x,p.y); lastPlant=p; } } });
+const lift=()=>{ pointer=null; lastPlant=null; }; cv.addEventListener('pointerup',lift); cv.addEventListener('pointercancel',lift);
+cv.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); audio(); plant(40+Math.random()*(W-80),110+Math.random()*(GY-190)); } }); cv.tabIndex=0;
+
+/* ---------- bouquet ---------- */
+$('tie').addEventListener('click',()=>{
+  audio(); target=1; $('bar').style.opacity=0; $('bar').style.pointerEvents='none'; $('tie').hidden=true;
+  const n=flowers.length; $('title').textContent='A bouquet for '+HER; $('sub').textContent='';
+  $('ch').textContent=n+' flowers, '+n+' reasons'; $('cp').textContent='You grew every one of these, and each is for something I love about you. I have more reasons than this screen has room for.'; $('cs').textContent='love, '+ME;
+  setTimeout(()=>{ $('card').hidden=false; },reduce?0:900);
+  [262,330,392,523,659,784].forEach((f,i)=>pluck(f,.1,i*.1));
+});
+$('back').addEventListener('click',()=>{ target=0; $('card').hidden=true; $('bar').style.opacity=1; $('bar').style.pointerEvents=''; $('title').textContent='A garden for '+HER; status(); });
+$('clear').addEventListener('click',()=>{ flowers=[]; status(); $('sub').textContent='Touch anywhere and something will grow. Drag to plant a whole row.'; });
+$('thanks').addEventListener('click',()=>{ const b=$('thanks');
+  try{ navigator.clipboard.writeText(CONFIG.reply).then(()=>{ b.textContent='copied. paste it to him.'; },()=>{ $('cp').textContent='Text him this: '+CONFIG.reply; }); }catch(e){ $('cp').textContent='Text him this: '+CONFIG.reply; } });
+
+/* ---------- drawing ---------- */
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const back=k=>{ const c=1.70158; return 1+(c+1)*Math.pow(k-1,3)+c*Math.pow(k-1,2); };
+function bloom(f,x,y,g){
+  const s=f.s*g; if(s<=0.01) return; ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='rgba(27,27,58,.16)'; ctx.beginPath(); ctx.arc(2.5,4,15*s,0,6.3); ctx.fill();
+  ctx.rotate(f.type==='tulip'?f.bend*.02:f.rot+f.bend*.02); ctx.fillStyle=f.col;
+  const ell=(n,r,rx,ry)=>{ for(let i=0;i<n;i++){ ctx.save(); ctx.rotate(i/n*6.283); ctx.beginPath(); ctx.ellipse(0,-r*s,rx*s,ry*s,0,0,6.3); ctx.fill(); ctx.restore(); } };
+  if(f.type==='daisy'){ ell(10,13,5.4,10.5); ctx.fillStyle='#FFD23F'; ctx.beginPath(); ctx.arc(0,0,7*s,0,6.3); ctx.fill(); }
+  else if(f.type==='sunny'){ ell(16,15,3.6,9.5); ctx.fillStyle='#6B3A1E'; ctx.beginPath(); ctx.arc(0,0,9.5*s,0,6.3); ctx.fill(); }
+  else if(f.type==='poppy'){ ell(5,9,11,11); ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(0,0,5.5*s,0,6.3); ctx.fill(); ctx.fillStyle='#FFD23F'; ctx.beginPath(); ctx.arc(0,0,2.2*s,0,6.3); ctx.fill(); }
+  else if(f.type==='blob'){ ell(7,11,8,8.5); ctx.beginPath(); ctx.arc(0,0,10*s,0,6.3); ctx.fill(); ctx.fillStyle=f.col==='#FFFFFF'?'#2447D6':'#FFFFFF'; ctx.beginPath(); ctx.arc(0,0,4.2*s,0,6.3); ctx.fill(); }
+  else if(f.type==='lilac'){ ell(6,10,6.6,6.6); ctx.beginPath(); ctx.arc(0,0,6.6*s,0,6.3); ctx.fill(); ctx.fillStyle='#8E63D9'; for(let i=0;i<6;i++){ const a=i/6*6.283; ctx.beginPath(); ctx.arc(Math.sin(a)*10*s,-Math.cos(a)*10*s,1.8*s,0,6.3); ctx.fill(); } ctx.beginPath(); ctx.arc(0,0,1.8*s,0,6.3); ctx.fill(); }
+  else{ ctx.scale(s,s); ctx.beginPath(); ctx.moveTo(-13,2); ctx.bezierCurveTo(-16,-22,-7,-21,-5,-9); ctx.bezierCurveTo(-3,-25,3,-25,5,-9); ctx.bezierCurveTo(7,-21,16,-22,13,2); ctx.bezierCurveTo(12,15,-12,15,-13,2); ctx.fill(); }
+  ctx.restore();
+}
+function frame(now){
+  const t=now/1000; mode+=(target-mode)*(reduce?1:.07); if(Math.abs(target-mode)<.002) mode=target;
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  // sun and ground
+  ctx.fillStyle='#FFF1B8'; ctx.beginPath(); ctx.arc(W-36,74,Math.min(W*.3,150),0,6.3); ctx.fill();
+  const gy=GY+mode*(H-GY+40);
+  ctx.fillStyle='#2447D6'; ctx.beginPath(); ctx.moveTo(0,H+60); ctx.lineTo(0,gy+8);
+  for(let x=0;x<=W+40;x+=40) ctx.quadraticCurveTo(x+20,gy+((x/40)%2?-9:9),x+40,gy+4); ctx.lineTo(W+40,H+60); ctx.fill();
+  // geometry of every flower for this frame
+  const K={x:W/2,y:H*.36};
+  for(const f of flowers){
+    f.bv+=-f.bend*.08; f.bv*=.9; f.bend+=f.bv;
+    const sway=reduce?0:Math.sin(t*1.25+f.ph)*5*(1-mode*.6);
+    f.bx=lerp(f.gx,f.qbx,mode); f.by=lerp(f.gy,f.qby,mode)+ (gy-GY)*0*(1-mode);
+    f.tx=lerp(f.tx0,f.qx,mode)+sway+f.bend; f.ty=lerp(f.ty0,f.qy,mode);
+    f.mx=(f.bx+f.tx)/2+f.cxo*(1-mode)+f.bend*.4; f.my=(f.by+f.ty)/2;
+    f.sg=reduce?1:clamp((now-f.born)/650,0,1); f.sg=1-Math.pow(1-f.sg,3);
+    f.g=reduce?1:back(clamp((now-f.born-520)/520,0,1));
+  }
+  const pt=(f,u)=>{ const a=1-u; return {x:a*a*f.bx+2*a*u*f.mx+u*u*f.tx,y:a*a*f.by+2*a*u*f.my+u*u*f.ty}; };
+  // stems and leaves
+  ctx.lineCap='round';
+  for(const f of flowers){
+    ctx.strokeStyle=GREEN; ctx.lineWidth=4.2; ctx.beginPath(); ctx.moveTo(f.bx,f.by);
+    for(let i=1;i<=12;i++){ const p=pt(f,f.sg*i/12); ctx.lineTo(p.x,p.y); } ctx.stroke();
+    for(const l of f.leaves){ if(f.sg<l.t) continue; const p=pt(f,l.t), q=pt(f,l.t+.03), a=Math.atan2(q.y-p.y,q.x-p.x)+l.side*1.05, k=clamp((f.sg-l.t)*4,0,1)*(1-mode*.4);
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(a); ctx.scale(k,k); ctx.fillStyle=LEAF; ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(10,-9,22,0); ctx.quadraticCurveTo(10,9,0,0); ctx.fill(); ctx.restore(); }
+  }
+  // bouquet paper and bow
+  if(mode>.02){
+    const R0=Math.min(W*.36,H*.22), top=K.y-R0*.36, tip=K.y+H*.2;
+    ctx.globalAlpha=clamp(mode*1.4,0,1);
+    ctx.fillStyle='#FFF8EE'; ctx.beginPath(); ctx.moveTo(K.x-R0*.8,top); for(let i=0;i<8;i++){ const x=K.x-R0*.8+R0*1.6*(i+.5)/8; ctx.quadraticCurveTo(x,top+(i%2?10:-12),K.x-R0*.8+R0*1.6*(i+1)/8,top); } ctx.lineTo(K.x+10,tip); ctx.lineTo(K.x-10,tip); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#F3E2CC'; ctx.beginPath(); ctx.moveTo(K.x+R0*.8,top); ctx.lineTo(K.x+10,tip); ctx.lineTo(K.x,tip); ctx.lineTo(K.x+R0*.12,top+16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#2447D6'; for(let i=0;i<9;i++){ const u=(i*37%100)/100, v=(i*61%100)/100; ctx.beginPath(); ctx.arc(K.x+(u-.5)*R0*1.1*(1-v*.8),top+26+v*(tip-top-60),3.2,0,6.3); ctx.fill(); }
+    const by=K.y+H*.085; ctx.fillStyle='#FF4F9A';
+    ctx.beginPath(); ctx.ellipse(K.x-19,by-3,19,11,-.35,0,6.3); ctx.fill(); ctx.beginPath(); ctx.ellipse(K.x+19,by-3,19,11,.35,0,6.3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(K.x-4,by+4); ctx.lineTo(K.x-22,by+38); ctx.lineTo(K.x-8,by+32); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(K.x+4,by+4); ctx.lineTo(K.x+24,by+36); ctx.lineTo(K.x+9,by+33); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#D92E78'; ctx.beginPath(); ctx.arc(K.x,by,7.5,0,6.3); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  // blooms on top
+  for(const f of flowers){ if(f.sg>=.98) bloom(f,f.tx,f.ty,f.g); }
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',size); size(); status(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
